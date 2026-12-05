@@ -199,9 +199,6 @@ PRODUCT_COPY_FILES += \
 # IMS compatibility
 $(call inherit-product, hardware/lineage/compat/frameworks/compat.mk)
 
-# Kernel
-$(call inherit-product, device/nothing/Tetris-kernel/kernel.mk)
-
 # Keymint
 PRODUCT_PACKAGES += \
     android.hardware.hardware_keystore_V3.xml
