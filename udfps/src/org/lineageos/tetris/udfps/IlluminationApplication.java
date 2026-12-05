@@ -455,11 +455,14 @@ public final class IlluminationApplication extends Application {
                 mState = "waiting for panel";
             }
             // The present fence covers the compositor frame. Readback is still a driver
-            // state, not an optical measurement; retain two refresh periods for panel settling
-            // before notifying Goodix, pending measurements on the device.
+            // state, not an optical measurement. Keep the two-period margin when
+            // waking the panel; an already-interactive display needs one period.
             float refreshRate = display.getRefreshRate();
             if (!Float.isFinite(refreshRate) || refreshRate <= 0) refreshRate = 60f;
-            long settleMs = Math.max(17L, Math.min(67L, (long) Math.ceil(2000f / refreshRate)));
+            boolean wakingPanel = request.ambientHint || !request.interactiveStateKnown
+                    || !request.interactiveAtStart;
+            long settleMs = Math.max(wakingPanel ? 17L : 9L, Math.min(67L,
+                    (long) Math.ceil((wakingPanel ? 2000f : 1000f) / refreshRate)));
             mWorker.postDelayed(() -> ready(request), settleMs);
         } catch (IOException | RuntimeException e) {
             fail(request, e.toString());

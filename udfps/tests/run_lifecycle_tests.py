@@ -164,7 +164,7 @@ stubs = {
  public static String stateToString(int state) { return "state"+state; }
  public void getRealSize(android.graphics.Point p) { p.x=width;p.y=height; }
  public int getRotation() { return rotation; } public int getLayerStack() { return 0; }
- public float getRefreshRate() { return 120; }
+ public float refreshRate=120;public float getRefreshRate() { return refreshRate; }
  public android.hardware.display.BrightnessInfo getBrightnessInfo() { if(missingBrightnessInfo)return null;var info=new android.hardware.display.BrightnessInfo();info.adjustedBrightness=brightness;return info; }}''',
 "android/hardware/display/DisplayManager.java": '''package android.hardware.display;
  public class DisplayManager { public final android.view.Display display=new android.view.Display();
@@ -590,7 +590,8 @@ public final class DisplayLifecycleTest {
      &&TestHooks.shownModes.equals(java.util.List.of("none"))&&TestHooks.hbm&&!TestHooks.ui&&power.lock.isHeld(),
      "unknown initial/final power state must skip all context publication and preserve baseline presentation");
    check(dump().contains("skipped=power_state_unavailable"),"unknown power classification must be explicit in diagnostics");
-   Handler.advance(16);check(!TestHooks.ui,"unknown classification must retain the panel settle interval");
+   int settleMs=failedQuery==1||!initiallyInteractive?17:9;
+   Handler.advance(settleMs-1);check(!TestHooks.ui,"unknown classification must retain the panel settle interval");
    Handler.advance(1);
    check(c.failures==0&&TestHooks.ui&&TestHooks.hbm&&power.lock.isHeld(),
      "unknown classification must not fail optical readiness or capture");
@@ -783,7 +784,7 @@ public final class DisplayLifecycleTest {
   noForcedAod("requested ON must not promote the native fingerprint pulse to visible AOD");
   displays.commit(Display.STATE_ON);Handler.runDue();
   check(TestHooks.shows==1&&TestHooks.hbm&&!TestHooks.ui,"committed ON may present but must wait for panel settling");
-  Handler.advance(16);check(!TestHooks.ui,"sensor readiness must retain the existing panel settle interval");
+  Handler.advance(16);check(!TestHooks.ui,"screen-off readiness must retain the panel settle interval");
   Handler.advance(1);
   check(c.failures==0&&TestHooks.ui&&TestHooks.hbm&&power.lock.isHeld(),
     "screen-off capture must become ready on the first held contact");
@@ -944,7 +945,20 @@ public final class DisplayLifecycleTest {
   Handler.advance(12000);check(TestHooks.hides==hides+1,"successful cleanup never schedules retries");
   System.out.println("PASS: transient hide/node failure recovery after end/death/timeout/display abort, three-retry bound, generation guard and unchanged successful cleanup");
  }
+ static void refreshPeriodReadiness(){
+  for(float hz:new float[]{60f,120f})for(boolean interactive:new boolean[]{false,true}){
+   Client c=setup(Display.STATE_ON);displays.display.refreshRate=hz;power.interactive=interactive;
+   begin(c);Handler.runDue();
+   check(TestHooks.hbm&&!TestHooks.ui,"HBM/presentation must precede sensor readiness");
+   int period=interactive?(hz==60f?17:9):(hz==60f?34:17);
+   Handler.advance(period-1);check(!TestHooks.ui,"capture must wait a complete panel refresh");
+   Handler.advance(1);check(TestHooks.ui&&c.failures==0,"capture should retain only the required refresh margin");
+   service.end(c);Handler.runDue();
+   check(!TestHooks.hbm&&!TestHooks.ui,"release must revoke illumination at both refresh rates");
+  }
+ }
  public static void main(String[] args){
+  refreshPeriodReadiness();
   cleanupRetries();
   fingerprintOnlyReadiness();fingerprintOnlyDisplayOrigins();
   fingerprintOnlyCancellationAndFailure();
