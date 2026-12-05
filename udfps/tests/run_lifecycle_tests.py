@@ -96,7 +96,7 @@ stubs = {
  public boolean unlinkToDeath(DeathRecipient recipient,int flags) { return true; }
  public final void dumpForTest(java.io.PrintWriter out) { dump(null,out,new String[0]); }
  protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args) {} }''',
-"android/os/Process.java": 'package android.os; public class Process { public static final int SYSTEM_UID=1000,THREAD_PRIORITY_BACKGROUND=10; }',
+"android/os/Process.java": 'package android.os; public class Process { public static final int SYSTEM_UID=1000,THREAD_PRIORITY_BACKGROUND=10,THREAD_PRIORITY_DISPLAY=-4; }',
 "android/os/UserHandle.java": '''package android.os; public class UserHandle {
  public static final int USER_SYSTEM=0;
  public static final UserHandle SYSTEM=new UserHandle(0),CURRENT=new UserHandle(-2);

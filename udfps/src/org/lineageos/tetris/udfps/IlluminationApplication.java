@@ -104,7 +104,10 @@ public final class IlluminationApplication extends Application {
                 res.getInteger(R.integer.config_udfpsMtkGhbmMaxBacklight),
                 res.getInteger(R.integer.config_udfpsMtkGhbmMinBacklight));
         mDisplayManager = getSystemService(DisplayManager.class);
-        HandlerThread thread = new HandlerThread("TetrisUdfpsIllumination");
+        // Presentation/readiness must not queue behind ordinary background work.
+        // Speculative raster preparation stays on its separate background thread.
+        HandlerThread thread = new HandlerThread("TetrisUdfpsIllumination",
+                Process.THREAD_PRIORITY_DISPLAY);
         thread.start();
         mWorker = new Handler(thread.getLooper());
         HandlerThread preparationThread = new HandlerThread("TetrisUdfpsPrepare",
