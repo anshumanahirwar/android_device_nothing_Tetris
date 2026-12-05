@@ -14,6 +14,7 @@ void reset() {
     gBufferCache.clear();
     gBuffer.clear();
     gSurface.clear();
+    gDimSurface.clear();
     gClient.clear();
     gLastPresent.reset();
     android::compositorBuffers.clear();
@@ -33,10 +34,10 @@ void cancel() {
 void reason(const std::string& expected) {
     assert(gLastPresent != nullptr && gLastPresent->result == expected);
 }
-void assertRaster(const android::sp<android::GraphicBuffer>& buffer, float alpha) {
+void assertRaster(const android::sp<android::GraphicBuffer>& buffer, float /* alpha */) {
     std::vector<uint8_t> reference(buffer->bytes.size(), 0xa5);
     tetris::udfps::fillIllumination(reference.data(), 32, 48, buffer->stride,
-                                  16.f, 24.f, 6.f, 6.f, alpha);
+                                  16.f, 24.f, 6.f, 6.f, 0.f);
     assert(buffer->bytes == reference);
 }
 void hitAndMiss() {
@@ -48,6 +49,8 @@ void hitAndMiss() {
     assertRaster(first, .3359375f);
     assert(s.allocations == 1 && s.locks == 1 && s.unlocks == 1 && s.markerReads == 1);
     assert(s.shows == 1 && s.showCallbacks == 1 && s.showWaits == 1);
+    assert(s.dimShows == 1 && s.dimHides == 0);
+    assert(static_cast<int>(s.dimAlpha * 255.f) == static_cast<int>(.3359375f * 255.f));
     assert(!gLastPresent->bufferCacheHit && gBufferCache.size() == 1);
     ++testCases;
 
@@ -55,9 +58,10 @@ void hitAndMiss() {
     assert(request(.3359375f, 9));
     assert(gBuffer == first && first->bytes == originalPixels);
     assert(s.allocations == 1 && s.locks == 1 && s.unlocks == 1 && s.markerReads == 1);
-    assert(s.surfaces == 2 && s.shows == 2 && s.bufferSubmits == 2);
+    assert(s.surfaces == 4 && s.shows == 2 && s.bufferSubmits == 2);
     assert(s.showCallbacks == 2 && s.showWaits == 2);
     assert(s.hides == 1 && s.hideWaits == 1 && s.detachedBeforeHide);
+    assert(s.dimShows == 2 && s.dimHides == 1);
     assert(s.lastLayerStack == 9 && android::submittedSurfaces[0] != android::submittedSurfaces[1]);
     assert(gLastPresent->bufferCacheHit);
     reason("presented");
@@ -151,13 +155,16 @@ void hideFailuresAndDeath() {
     reset();
     assert(request());
     auto surface = gSurface;
+    auto dimSurface = gDimSurface;
     auto buffer = gBuffer;
     native_test::state.hideError = -EIO;
     assert(!hide() && gBufferCache.size() == 0);
     assert(gSurface == surface && gBuffer == buffer);
+    assert(gDimSurface == dimSurface);
     const auto pixels = buffer->bytes;
     native_test::state.hideError = 0;
     assert(hide() && gSurface == nullptr && gBuffer == nullptr);
+    assert(gDimSurface == nullptr);
     assert(buffer->bytes == pixels);
     assert(request() && native_test::state.allocations == 2);
     ++testCases;
@@ -426,8 +433,52 @@ void cancellableRaster() {
     ++testCases;
 }
 
+void solidDimAndSpot() {
+    for (int step = 0; step <= 255; ++step) {
+        const float input = step / 255.f;
+        const float stored = float(_Float16(solidDimOpacity(input)));
+        assert(static_cast<int>(stored * 255.f) == static_cast<int>(input * 255.f));
+        assert(std::lround(stored * 255.f) == static_cast<int>(input * 255.f));
+        assert(stored >= 0 && stored <= 1);
+    }
+    ++testCases;
+    for (float alpha : {0.f, .3359375f, .7890625f, .921875f, 1.f}) {
+        reset();
+        assert(request(alpha));
+        assert(gSurface != nullptr && gDimSurface != nullptr);
+        assert(static_cast<int>(native_test::state.dimAlpha * 255.f) == static_cast<int>(alpha * 255.f));
+        assert(diagnostics().find("composition=solid-dim-and-spot") != std::string::npos);
+        const auto& pixels = gBuffer->bytes;
+        assert(pixels[3] == 0); // Full-screen black compensation is not baked into this buffer.
+        const size_t center = (24 * gBuffer->stride + 16) * 4;
+        assert(pixels[center] == 255 && pixels[center + 3] == 255);
+        for (int y = 0; y < 48; y++) for (int x = 0; x < 32; x++) {
+            size_t offset = (y * gBuffer->stride + x) * 4;
+            assert(pixels[offset] == pixels[offset + 1] && pixels[offset] == pixels[offset + 2]
+                    && pixels[offset] == pixels[offset + 3]);
+        }
+        assert(hide() && gSurface == nullptr && gDimSurface == nullptr);
+        ++testCases;
+    }
+    for (bool invalid : {false, true}) {
+        reset();
+        native_test::state.onCreate = [invalid] {
+            if (native_test::state.surfaces == 2) {
+                native_test::state.invalidSurface = invalid;
+                native_test::state.noSurface = !invalid;
+            }
+        };
+        assert(!request());
+        reason("dim_surface_creation_failed");
+        assert(gSurface == nullptr && gDimSurface == nullptr && gBuffer == nullptr);
+        assert(native_test::state.shows == 0 && gBufferCache.size() == 0);
+        ++testCases;
+    }
+}
+
 }
 int main() {
+    solidDimAndSpot();
     hitAndMiss();
     preparationFailures();
     hitsStillRequirePresentation();

@@ -29,6 +29,38 @@ namespace_imports = [
 def lib_fixup_vendor_suffix(lib: str, partition: str, *args, **kwargs):
     return f'{lib}_{partition}' if partition == 'vendor' else None
 
+def blob_fixup_hwc_udfps_composition(ctx, file: File, file_path: str,
+                                    *args, **kwargs):
+    # Stock HWC forces every layer through an RGBA8888 client target while
+    # its fingerprint-buffer flag is set. Allow the usual per-layer capability
+    # checks instead, so the solid dim and cropped sensor spot can use OVL.
+    # HBM detection, atomic HBM_ENABLE and the other GPU-composition reasons stay
+    # intact. Match both the out-of-line predicate and its copy in validate().
+    predicates = (
+        # HWCDisplay::isForceGpuCompose(): ldrb w8; cmp w8, #0; cset w0, ne
+        bytes.fromhex('68 c2 50 39 1f 01 00 71 e0 07 9f 1a'),
+        # HWCDisplay::validate(): same predicate, result in w27
+        bytes.fromhex('68 c2 50 39 1f 01 00 71 fb 07 9f 1a'),
+    )
+    # mov w8, wzr: remove only the fingerprint reason for forcing GPU composition.
+    replacements = tuple(bytes.fromhex('e8 03 1f 2a') + p[4:] for p in predicates)
+    with open(file_path, 'r+b') as blob:
+        data = blob.read()
+        if data[:6] != b'\x7fELF\x02\x01' or data[18:20] != b'\xb7\x00':
+            raise ValueError('Unsupported HWC ELF architecture')
+        original = all(data.count(p) == 1 and data.count(r) == 0
+                       for p, r in zip(predicates, replacements))
+        patched = all(data.count(p) == 0 and data.count(r) == 1
+                      for p, r in zip(predicates, replacements))
+        if patched:
+            return
+        if not original:
+            raise ValueError('Unsupported or partially patched HWC UDFPS predicates')
+        for predicate, replacement in zip(predicates, replacements):
+            data = data.replace(predicate, replacement, 1)
+        blob.seek(0)
+        blob.write(data)
+
 def blob_fixup_goodix_ui_ready_timeout(ctx, file: File, file_path: str,
                                      *args, **kwargs):
     # Screen-off pulses can exceed the stock 450 ms UI-ready deadline. Extend
@@ -104,6 +136,7 @@ blob_fixups: blob_fixups_user_type = {
         .binary_regex_replace(b'BTAudiosuspend', b'A2dpSuspended\x00'),
     'vendor/lib64/hw/hwcomposer.mtk_common.so': blob_fixup()
         .binary_regex_replace(rb'\[Dim Layer for UDFPS\]', b'NTFingerprintDimLayer')
+        .call(blob_fixup_hwc_udfps_composition, need_tmp_dir=False)
         .add_needed('libprocessgroup_shim.so')
         .replace_needed('vendor.mediatek.hardware.pq_aidl-V4-ndk.so', 'vendor.mediatek.hardware.pq_aidl-V7-ndk.so'),
     'vendor/bin/mnld': blob_fixup()

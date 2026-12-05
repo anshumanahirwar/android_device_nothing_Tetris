@@ -31,6 +31,8 @@ namespace native_test {
 struct State {
     int allocations = 0, locks = 0, unlocks = 0, markerReads = 0;
     int clients = 0, surfaces = 0, shows = 0, hides = 0;
+    int dimShows = 0, dimHides = 0;
+    float dimAlpha = -1.f;
     int showCallbacks = 0, hideCallbacks = 0, commits = 0;
     int showWaits = 0, hideWaits = 0, bufferSubmits = 0;
     int allocationError = 0, markerError = 0, lockError = 0, unlockError = 0;
@@ -52,6 +54,14 @@ using status_t = int;
 using nsecs_t = int64_t;
 constexpr status_t NO_ERROR = 0, DEAD_OBJECT = -32, TIMED_OUT = -110;
 constexpr int PIXEL_FORMAT_RGBA_8888 = 1;
+constexpr int PIXEL_FORMAT_UNKNOWN = 0, PIXEL_FORMAT_RGBA_FP16 = 22;
+using PixelFormat = int;
+struct half3 { float r, g, b; };
+struct Rect {
+    int left, top, right, bottom;
+    Rect(int w, int h) : Rect(0, 0, w, h) {}
+    Rect(int l, int t, int r, int b) : left(l), top(t), right(r), bottom(b) {}
+};
 template <typename T> class sp {
 public:
     sp() = default;
@@ -76,7 +86,8 @@ struct LayerStack { uint32_t value; static LayerStack fromValue(uint32_t v) { re
 enum class Dataspace { V0_SRGB };
 }
 namespace gui { struct ISurfaceComposerClient {
-    static constexpr int eFXSurfaceBufferState = 1, eSecure = 2;
+    static constexpr int eFXSurfaceBufferState = 1, eSecure = 2, eFXSurfaceEffect = 4,
+            eHidden = 8;
 }; }
 struct ProcessState {
     static ProcessState* self() { static ProcessState instance; return &instance; }
@@ -107,6 +118,7 @@ public:
         return native_test::state.unlockError;
     }
     uint32_t getStride() const { return stride; }
+    PixelFormat getPixelFormat() const { return PIXEL_FORMAT_RGBA_8888; }
     int width, height;
     uint32_t stride;
     std::string name;
@@ -125,6 +137,9 @@ class SurfaceControl {
 public:
     bool isValid() const { return valid; }
     bool valid = true;
+    bool effect = false;
+    int width = 0, height = 0;
+    Rect crop{0, 0};
 };
 class Fence {
 public:
@@ -152,12 +167,17 @@ class SurfaceComposerClient {
 public:
     SurfaceComposerClient() { ++native_test::state.clients; }
     int initCheck() const { return native_test::state.clientError; }
-    sp<SurfaceControl> createSurface(String8, int, int, int, int flags) {
+    sp<SurfaceControl> createSurface(String8, int width, int height, int, int flags) {
+        assert(!(flags & gui::ISurfaceComposerClient::eFXSurfaceEffect)
+                || (flags & gui::ISurfaceComposerClient::eHidden));
         ++native_test::state.surfaces;
         native_test::state.secure = (flags & gui::ISurfaceComposerClient::eSecure) != 0;
         if (native_test::state.onCreate) native_test::state.onCreate();
         if (native_test::state.noSurface) return nullptr;
         auto surface = sp<SurfaceControl>::make();
+        surface->effect = (flags & gui::ISurfaceComposerClient::eFXSurfaceEffect) != 0;
+        surface->width = width;
+        surface->height = height;
         surface->valid = !native_test::state.invalidSurface;
         return surface;
     }
@@ -175,15 +195,33 @@ public:
             native_test::state.trusted = trusted; return *this;
         }
         Transaction& setDataspace(const sp<SurfaceControl>&, ui::Dataspace) { return *this; }
+        Transaction& setColorSpaceAgnostic(const sp<SurfaceControl>&, bool) { return *this; }
+        Transaction& setDimmingEnabled(const sp<SurfaceControl>&, bool) { return *this; }
+        Transaction& setCrop(const sp<SurfaceControl>& surface, const Rect& crop) {
+            surface->crop = crop; return *this;
+        }
+        Transaction& setColor(const sp<SurfaceControl>& surface, half3 color) {
+            assert(surface->effect && color.r == 0 && color.g == 0 && color.b == 0);
+            dimTarget = surface; return *this;
+        }
+        Transaction& setAlpha(const sp<SurfaceControl>& surface, float alpha) {
+            assert(surface->effect && alpha >= 0 && alpha <= 1);
+            native_test::state.dimAlpha = float(_Float16(alpha)); return *this;
+        }
         Transaction& setBuffer(const sp<SurfaceControl>& surface, const sp<GraphicBuffer>& value) {
             target = surface; buffer = value; setBufferCalled = true; return *this;
         }
         Transaction& hide(const sp<SurfaceControl>& surface) {
+            if (surface->effect) { dimHidden = surface; return *this; }
             target = surface; isHide = true;
             native_test::state.detachedBeforeHide = setBufferCalled && buffer == nullptr;
             return *this;
         }
-        Transaction& show(const sp<SurfaceControl>& surface) { target = surface; return *this; }
+        Transaction& show(const sp<SurfaceControl>& surface) {
+            if (surface->effect) dimShown = surface;
+            else target = surface;
+            return *this;
+        }
         Transaction& addTransactionCompletedCallback(Callback cb, void*) {
             complete = std::move(cb); return *this;
         }
@@ -195,6 +233,7 @@ public:
             assert(target != nullptr && setBufferCalled);
             if (isHide) {
                 ++state.hides;
+                if (dimHidden != nullptr) ++state.dimHides;
                 assert(buffer == nullptr && state.detachedBeforeHide);
                 if (state.hideError) return state.hideError;
                 assert(bool(complete));
@@ -203,6 +242,11 @@ public:
                 return NO_ERROR;
             }
             ++state.shows;
+            assert(dimShown != nullptr && dimShown == dimTarget);
+            assert(dimShown->crop.right == target->width && dimShown->crop.bottom == target->height);
+            assert(target->crop.left == 8 && target->crop.top == 16
+                    && target->crop.right == 24 && target->crop.bottom == 32);
+            ++state.dimShows;
             assert(buffer != nullptr && state.secure && state.trusted);
             ++state.bufferSubmits;
             submittedSurfaces.push_back(target);
@@ -221,6 +265,7 @@ public:
         }
     private:
         sp<SurfaceControl> target;
+        sp<SurfaceControl> dimTarget, dimShown, dimHidden;
         sp<GraphicBuffer> buffer;
         bool isHide = false, setBufferCalled = false;
         Callback complete, committed;

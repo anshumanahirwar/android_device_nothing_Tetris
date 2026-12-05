@@ -37,6 +37,7 @@ using Clock = std::chrono::steady_clock;
 // Rendering entry points run on the Java worker. Callbacks and diagnostic reads use locks.
 sp<SurfaceComposerClient> gClient;
 sp<SurfaceControl> gSurface;
+sp<SurfaceControl> gDimSurface;
 sp<GraphicBuffer> gBuffer;
 tetris::udfps::IlluminationBufferCache<sp<GraphicBuffer>> gBufferCache;
 std::atomic<int64_t> gGeneration{0};
@@ -96,6 +97,7 @@ struct PresentState {
     bool bufferCacheHit = false;
     bool bufferPrepared = false;
     size_t bufferCacheEntries = 0;
+    PixelFormat bufferFormat = PIXEL_FORMAT_UNKNOWN;
     std::string result = "preparing";
     bool completed = false;
     bool latched = false;
@@ -110,6 +112,34 @@ struct HideState {
 };
 HideState gLastHide;
 
+float solidDimOpacity(float opacity) {
+    const uint8_t alpha = static_cast<uint8_t>(opacity * 255.f);
+    if (alpha == 0) return 0.f;
+    const float exact = alpha / 255.f;
+    // SurfaceControl stores alpha as half. Round upward to keep MTK's later
+    // 8-bit truncation from selecting the previous calibration step. Every
+    // nonzero 8-bit alpha is normal in binary16, which has 10 fraction bits.
+    const float quantum = std::ldexp(1.f, std::ilogb(exact) - 10);
+    return std::ceil(exact / quantum) * quantum;
+}
+
+sp<GraphicBuffer> allocateBuffer(const BufferKey& key) {
+    return sp<GraphicBuffer>::make(key.width, key.height, PIXEL_FORMAT_RGBA_8888, 1,
+                GRALLOC_USAGE_SW_WRITE_OFTEN | GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE,
+                "NTFingerprintDimLayer");
+}
+
+template <typename Current>
+bool fillBuffer(const sp<GraphicBuffer>& buffer, void* address, const BufferKey& key,
+                const Current& current) {
+    // Keep only the white, premultiplied sensor spot in the marked buffer.
+    // A solid-color surface supplies the calibrated black compensation below it.
+    // This avoids making a full-screen FP16 texture part of a client target.
+    return tetris::udfps::fillIlluminationCancellable(
+            static_cast<uint8_t*>(address), key.width, key.height, buffer->getStride(),
+            key.cx, key.cy, key.rx, key.ry, 0.f, current);
+}
+
 bool prepareBuffer(const BufferKey& key, uint64_t token) {
     const auto current = [token] {
         return token != 0 && gPreparationEpoch.load(std::memory_order_relaxed) == token;
@@ -121,9 +151,7 @@ bool prepareBuffer(const BufferKey& key, uint64_t token) {
     };
     if (!validKey(key)) return finish("invalid_geometry");
     if (!current()) return finish("cancelled_before_prepare");
-    auto buffer = sp<GraphicBuffer>::make(key.width, key.height, PIXEL_FORMAT_RGBA_8888, 1,
-            GRALLOC_USAGE_SW_WRITE_OFTEN | GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE,
-            "NTFingerprintDimLayer");
+    auto buffer = allocateBuffer(key);
     if (buffer->initCheck() != NO_ERROR) return finish("buffer_allocation_failed");
     if (!current()) return finish("cancelled_after_allocation");
     std::string bufferName;
@@ -138,9 +166,7 @@ bool prepareBuffer(const BufferKey& key, uint64_t token) {
         buffer->unlock();
         return finish("buffer_lock_failed");
     }
-    const bool complete = tetris::udfps::fillIlluminationCancellable(
-            static_cast<uint8_t*>(address), key.width, key.height, buffer->getStride(),
-            key.cx, key.cy, key.rx, key.ry, key.opacity, current);
+    const bool complete = fillBuffer(buffer, address, key, current);
     const status_t unlocked = buffer->unlock();
     if (unlocked != NO_ERROR) return finish("buffer_unlock_failed");
     if (!complete || !current()) return finish("cancelled_during_prepare");
@@ -174,7 +200,11 @@ std::string diagnostics() {
             << " buffer_cache=" << (pending->bufferCacheHit ? "hit" : "miss")
             << " buffer_origin=" << (pending->bufferCacheHit ? "cache"
                     : pending->bufferPrepared ? "prepared" : "rendered")
-            << " cache_entries=" << pending->bufferCacheEntries;
+            << " cache_entries=" << pending->bufferCacheEntries
+            << " composition=solid-dim-and-spot"
+            << " buffer_format=" << (pending->bufferFormat == PIXEL_FORMAT_RGBA_FP16
+                    ? "RGBA_FP16" : pending->bufferFormat == PIXEL_FORMAT_RGBA_8888
+                            ? "RGBA_8888" : "unallocated");
     } else {
         out << "presentation=none";
     }
@@ -194,7 +224,7 @@ std::string diagnostics() {
 // HBM follows the named buffer through the vendor composer. Wait for its removal
 // before acknowledging cleanup; never lower HBM while its compensation is still visible.
 bool hide() {
-    if (gSurface == nullptr) {
+    if (gSurface == nullptr && gDimSurface == nullptr) {
         gBuffer.clear();
         return true;
     }
@@ -211,13 +241,16 @@ bool hide() {
     // A hide-only transaction has no buffer latch and normally carries no present
     // fence. Detach the buffer in this transaction so SurfaceFlinger reports the
     // frame which removes the compensation and the composer's HBM marker.
-    const status_t status = SurfaceComposerClient::Transaction().setBuffer(target, nullptr)
-            .hide(target)
+    SurfaceComposerClient::Transaction transaction;
+    if (gDimSurface != nullptr) transaction.hide(gDimSurface);
+    if (target != nullptr) transaction.setBuffer(target, nullptr).hide(target);
+    const status_t status = transaction
             .addTransactionCompletedCallback(std::move(callback), nullptr).apply();
     // libgui retains callback surfaces after submission. Keep our handle on a
     // failed submit so cleanup can retry rather than orphaning a visible marker.
     if (status == NO_ERROR || status == DEAD_OBJECT) {
         gSurface.clear();
+        gDimSurface.clear();
         gBuffer.clear();
     }
     std::string result = "transaction_failed";
@@ -307,9 +340,7 @@ bool show(int width, int height, int layerStack, float cx, float cy, float rx, f
         }
     }
     if (gBuffer == nullptr) {
-        gBuffer = sp<GraphicBuffer>::make(width, height, PIXEL_FORMAT_RGBA_8888, 1,
-                GRALLOC_USAGE_SW_WRITE_OFTEN | GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE,
-                "NTFingerprintDimLayer");
+        gBuffer = allocateBuffer(key);
         if (gBuffer->initCheck() != NO_ERROR) {
             ALOGE("Unable to allocate illumination buffer");
             gBuffer.clear();
@@ -328,11 +359,14 @@ bool show(int width, int height, int layerStack, float cx, float cy, float rx, f
             gBuffer.clear();
             return failed("buffer_lock_failed");
         }
-        tetris::udfps::fillIllumination(static_cast<uint8_t*>(address), width, height,
-                                      gBuffer->getStride(), cx, cy, rx, ry, opacity);
+        const bool complete = fillBuffer(gBuffer, address, key, current);
         if (gBuffer->unlock() != NO_ERROR) {
             gBuffer.clear();
             return failed("buffer_unlock_failed");
+        }
+        if (!complete) {
+            gBuffer.clear();
+            return failed("cancelled_during_prepare");
         }
     }
     if (!current()) {
@@ -343,9 +377,10 @@ bool show(int width, int height, int layerStack, float cx, float cy, float rx, f
     {
         std::lock_guard lock(pending->mutex);
         pending->bufferCacheEntries = gBufferCache.size();
+        pending->bufferFormat = gBuffer->getPixelFormat();
     }
     gSurface = gClient->createSurface(String8("NTFingerprintDimLayer Tetris"), width, height,
-            PIXEL_FORMAT_RGBA_8888,
+            gBuffer->getPixelFormat(),
             gui::ISurfaceComposerClient::eFXSurfaceBufferState
                     | gui::ISurfaceComposerClient::eSecure);
     if (gSurface == nullptr || !gSurface->isValid()) {
@@ -355,6 +390,18 @@ bool show(int width, int height, int layerStack, float cx, float cy, float rx, f
         gBufferCache.clear();
         cancelPreparation(true);
         return failed("surface_creation_failed");
+    }
+    gDimSurface = gClient->createSurface(String8("Tetris fingerprint compensation"),
+            width, height, PIXEL_FORMAT_RGBA_8888,
+            gui::ISurfaceComposerClient::eFXSurfaceEffect
+                    | gui::ISurfaceComposerClient::eHidden
+                    | gui::ISurfaceComposerClient::eSecure);
+    if (gDimSurface == nullptr || !gDimSurface->isValid()) {
+        hide();
+        gClient.clear();
+        gBufferCache.clear();
+        cancelPreparation(true);
+        return failed("dim_surface_creation_failed");
     }
     const auto target = gSurface;
     // Readiness requires this buffer to latch and its completed transaction's
@@ -381,11 +428,33 @@ bool show(int width, int height, int layerStack, float cx, float cy, float rx, f
         std::lock_guard lock(pending->mutex);
         pending->result = "waiting_complete_callback";
     }
+    // Restrict the buffered layer to the sensor rectangle. HWC can assign it
+    // independently of the full-screen dim, including as a non-overlapping layer.
+    const Rect spotCrop(std::max(0, static_cast<int>(std::floor(cx - rx - 2.f))),
+            std::max(0, static_cast<int>(std::floor(cy - ry - 2.f))),
+            std::min(width, static_cast<int>(std::ceil(cx + rx + 2.f))),
+            std::min(height, static_cast<int>(std::ceil(cy + ry + 2.f))));
+    const float dimAlpha = solidDimOpacity(opacity);
     status_t status = SurfaceComposerClient::Transaction()
+            .setLayerStack(gDimSurface, ui::LayerStack::fromValue(static_cast<uint32_t>(layerStack)))
+            .setLayer(gDimSurface, std::numeric_limits<int32_t>::max() - 17)
+            .setTrustedOverlay(gDimSurface, true)
+            .setCrop(gDimSurface, Rect(width, height))
+            .setColor(gDimSurface, half3{0.f, 0.f, 0.f})
+            .setAlpha(gDimSurface, dimAlpha)
+            .setColorSpaceAgnostic(gDimSurface, true)
+            .setDimmingEnabled(gDimSurface, false)
+            .show(gDimSurface)
             .setLayerStack(gSurface, ui::LayerStack::fromValue(static_cast<uint32_t>(layerStack)))
             .setLayer(gSurface, std::numeric_limits<int32_t>::max() - 16)
+            .setCrop(gSurface, spotCrop)
             .setTrustedOverlay(gSurface, true)
             .setDataspace(gSurface, ui::Dataspace::V0_SRGB)
+            // Neutral black/white should follow the display's active gamut.
+            // Our calibrated mask already compensates HBM: do not dim it again
+            // when SurfaceFlinger adjusts the SDR white point for HDR content.
+            .setColorSpaceAgnostic(gSurface, true)
+            .setDimmingEnabled(gSurface, false)
             .setBuffer(gSurface, gBuffer)
             .show(gSurface)
             .addTransactionCompletedCallback(std::move(callback), nullptr)
