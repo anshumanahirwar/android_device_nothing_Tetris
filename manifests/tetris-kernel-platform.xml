@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <include name="manifests/snippets/kernel-6.1.xml" />
+  <remove-project name="kernel/common" path="kernel/platform/kernel-6.1/common" />
+  <project path="kernel/platform/kernel-6.1/common" name="kernel/common"
+           revision="android14-6.1-2026-09" remote="aosp" clone-depth="1" />
+  <remote name="tetris-kernel-github" fetch="https://github.com/" />
+  <project path="kernel/platform/kernel-6.1/vendor/nothing/mt6878"
+           name="lufrz/android_kernel_6.1_nothing_mt6878"
+           revision="refs/heads/lineage-24.0-tetris" remote="tetris-kernel-github" />
+  <project path="kernel/platform/kernel-6.1/vendor/nothing/mt6878-device-modules"
+           name="lufrz/android_kernel_device_modules_6.1_nothing_mt6878"
+           revision="refs/heads/lineage-24.0-tetris" remote="tetris-kernel-github" />
+  <project path="kernel/platform/kernel-6.1/vendor/nothing/mt6878-modules"
+           name="CMF-Phone-1/android_kernel_modules_nothing_mt6878"
+           revision="refs/heads/lineage-24.0" remote="tetris-kernel-github" />
+</manifest>
