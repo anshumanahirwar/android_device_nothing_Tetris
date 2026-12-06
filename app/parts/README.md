@@ -159,6 +159,35 @@ Battery shows level, charging state, health, temperature, voltage, current and
 charge counter. Unsupported measurements show unavailable, not a made-up zero.
 Polling stops while each destination is not resumed.
 
+The Battery page includes a **Charging power** switch and a 5–33 W slider
+in 1 W steps. The Quick Settings tile opens the same controls in a floating
+Material dialog through `TileService.startActivityAndCollapse(PendingIntent)`;
+SystemUI owns the launch transition. Add the tile in the Quick Settings editor.
+
+The selected ceiling and its enabled state persist across unplug/replug and
+reboots. Init restores the saved milliwatt request only after the current Parts
+terms have been accepted and charger modules are ready. The kernel retains the
+vote between cable connections. Revoking consent clears the saved request.
+The app checks the versioned status acknowledgement and requests the previous
+setting again if a change fails. It runs no background charging controller.
+
+This limits USB input power, not battery percentage or a guaranteed charging
+rate. While capped, the manager uses standard USB/fixed-PD charging and suspends
+direct-charge algorithms so parallel pumps cannot bypass the input budget.
+Disabling the cap restores automatic algorithm selection. The kernel rounds
+input current down to MT6375 steps, reserves 5% for voltage/measurement tolerance,
+and lowers ICL before a PD voltage increase. Source, AICL, temperature and health
+votes can impose lower limits; the battery can supplement power under load.
+The existing charger-powered mode remains an independent charge-inhibition vote.
+Parts never writes the legacy `input_current` interface or thermal votes.
+
+Build the Parts APK, init policy and the matching inline kernel together.
+`tests/battery/run-power-tests.sh` exercises persistence, acknowledgement,
+rollback and consent. The charger source's `tests/check-charge-power.py` checks
+production power conversion and PD voltage-transition ordering; its power-path
+fixture also checks coexistence with charger-powered mode and lower thermal caps.
+English and Italian strings are provided; other locales use English fallback.
+
 The Battery page also has an experimental **Charger-powered mode** switch.
 It uses only the patched charger's dedicated `charge_bypass` request and versioned
 `charge_bypass_status`; it never writes shared charging-enable or power-path

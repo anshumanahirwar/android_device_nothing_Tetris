@@ -61,6 +61,22 @@
             android:excludeFromRecents="true"
             android:resizeableActivity="false"
             android:label="@string/terms_title" />
+        <activity
+            android:name=".battery.ChargePowerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/TetrisParts.ChargePowerDialog"
+            android:label="@string/charge_power_title" />
+        <service
+            android:name=".battery.ChargePowerTileService"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:icon="@drawable/ic_charge_power"
+            android:label="@string/charge_power_title">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".consent.TermsBootReceiver"
             android:exported="false"
