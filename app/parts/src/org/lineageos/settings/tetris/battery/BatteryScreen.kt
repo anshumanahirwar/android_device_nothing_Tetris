@@ -156,6 +156,8 @@ fun BatteryScreen(onBack: () -> Unit) {
                 BatteryHero(snapshot.level, status, temperature,
                     snapshot.status == BatteryManager.BATTERY_STATUS_CHARGING)
             }
+            item("charge_power_section") { PartsCategoryTitle(stringResource(R.string.charge_power_title)) }
+            item("charge_power_control") { ChargePowerControls() }
             item("live_section") { PartsCategoryTitle(stringResource(R.string.battery_live_section)) }
             item("temperature_voltage") {
                 MetricRow(

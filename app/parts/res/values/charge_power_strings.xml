@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="charge_power_title">Charging power</string>
+    <string name="charge_power_enable">Limit charging power</string>
+    <string name="charge_power_value">Up to %1$d W</string>
+    <string name="charge_power_off">Automatic charging speed</string>
+    <string name="charge_power_pending">Waiting for charger confirmation</string>
+    <string name="charge_power_unavailable">Requires a kernel with charging power control.</string>
+    <string name="charge_power_error">Change not confirmed. Check the current state before retrying.</string>
+    <string name="charge_power_about">Remembers your limit between charging sessions and after a restart. Uses standard USB/PD charging while enabled. The actual input power can be lower because of the charger, battery level or temperature. The battery may discharge under heavy load. Charger-powered mode can also pause battery charging.</string>
+    <string name="charge_power_terms">Open Tetris Parts to accept the terms first</string>
+    <string name="charge_power_range_start">5 W</string>
+    <string name="charge_power_range_end">33 W</string>
+</resources>
