@@ -1,0 +1,9 @@
+# Persist only the request; the driver arbitrates it against the source and thermal limits.
+on property:sys.tetrisparts.consent=1 && property:vendor.all.modules.ready=1
+    write /sys/devices/platform/charger/charge_power_limit ${persist.sys.tetrisparts.charge_power:-0}
+
+on property:persist.sys.tetrisparts.charge_power=* && property:sys.tetrisparts.consent=1 && property:vendor.all.modules.ready=1
+    write /sys/devices/platform/charger/charge_power_limit ${persist.sys.tetrisparts.charge_power:-0}
+
+on property:sys.tetrisparts.consent=0 && property:vendor.all.modules.ready=1
+    write /sys/devices/platform/charger/charge_power_limit 0

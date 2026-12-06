@@ -77,4 +77,19 @@ for fs, path in (
 
 access("hal_lineage_health_default", context("proc", "/charger/usb_charger_en"),
        "write", True)
+
+for path in ("/devices/platform/charger/charge_power_limit",
+             "/devices/platform/charger/charge_power_status"):
+    power = context("sysfs", path)
+    require(power == "u:object_r:vendor_tetris_charge_power:s0", "dedicated power-budget label")
+    access("tetris_parts_app", power, "read", True)
+    access("tetris_parts_app", power, "write", False)
+    access("init", power, "write", True)
+    for domain in ("untrusted_app", "system_app", "shell"):
+        access(domain, power, "write", False)
+
+power_property = "u:object_r:tetrisparts_charge_power_prop:s0"
+access("tetris_parts_app", power_property, "set", True, "property_service")
+for domain in ("untrusted_app", "system_app", "shell", "vendor_init"):
+    access(domain, power_property, "set", False, "property_service")
 print(f"PASS: {checks} effective charge-bypass policy checks")

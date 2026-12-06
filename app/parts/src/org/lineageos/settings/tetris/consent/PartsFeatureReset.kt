@@ -4,6 +4,7 @@ package org.lineageos.settings.tetris.consent
 import android.os.SystemClock
 import android.os.SystemProperties
 import org.lineageos.settings.tetris.battery.ChargeBypassSession
+import org.lineageos.settings.tetris.battery.ChargePowerSession
 import org.lineageos.settings.tetris.cpu.CpuControlSession
 import org.lineageos.settings.tetris.display.DisplayRepository
 import org.lineageos.settings.tetris.gpu.GpuControlSession
@@ -28,6 +29,7 @@ internal object PartsFeatureReset {
         PartsControlGate.awaitPendingMutations()
         reset("display") { DisplayRepository.disableForConsent() }
         reset("charge_bypass") { ChargeBypassSession.manager.disableForConsent() }
+        reset("charge_power") { ChargePowerSession.manager.disableForConsent() }
         reset("cpu") { CpuControlSession.releasePartsOverrides().successful }
         reset("gpu") { GpuControlSession.releasePartsOverrides().successful }
         reset("tcp") { TcpControlSession.manager.disableForConsent() }

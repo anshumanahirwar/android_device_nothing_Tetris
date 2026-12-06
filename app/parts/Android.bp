@@ -35,6 +35,7 @@ android_app {
         "init.tetris_parts_cpu.rc",
         "init.tetris_parts_gpu.rc",
         "init.tetris_parts_charging.rc",
+        "init.tetris_parts_charge_power.rc",
         "init.tetris_parts_network.rc",
         "init.tetris_parts_display.rc",
         "tetris_parts_thermal_control",
@@ -67,6 +68,13 @@ prebuilt_etc {
     src: "init.tetris_parts_charging.rc",
     sub_dir: "init",
     vendor: true,
+}
+
+prebuilt_etc {
+    name: "init.tetris_parts_charge_power.rc",
+    src: "init.tetris_parts_charge_power.rc",
+    sub_dir: "init",
+    system_ext_specific: true,
 }
 
 prebuilt_etc {

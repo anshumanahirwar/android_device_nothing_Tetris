@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+system_internal_prop(tetrisparts_charge_power_prop)
+set_prop(tetris_parts_app, tetrisparts_charge_power_prop)
+neverallow { domain -init -tetris_parts_app } tetrisparts_charge_power_prop:property_service set;

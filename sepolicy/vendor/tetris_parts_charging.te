@@ -5,3 +5,8 @@ type vendor_tetris_charge_bypass_status, fs_type, sysfs_type;
 
 allow tetris_parts_app vendor_tetris_charge_bypass:file { getattr open read write };
 allow tetris_parts_app vendor_tetris_charge_bypass_status:file { getattr open read };
+
+# Only init writes the power budget; Parts observes the driver's acknowledgement.
+type vendor_tetris_charge_power, fs_type, sysfs_type;
+allow tetris_parts_app vendor_tetris_charge_power:file r_file_perms;
+allow init vendor_tetris_charge_power:file rw_file_perms;
