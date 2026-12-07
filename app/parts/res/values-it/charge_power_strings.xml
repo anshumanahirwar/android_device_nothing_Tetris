@@ -8,7 +8,7 @@
     <string name="charge_power_pending">In attesa di conferma dal caricatore</string>
     <string name="charge_power_unavailable">Richiede un kernel con il controllo della potenza di ricarica.</string>
     <string name="charge_power_error">Modifica non confermata. Controlla lo stato attuale prima di riprovare.</string>
-    <string name="charge_power_about">Mantiene il limite tra le sessioni di ricarica e dopo un riavvio. Quando è attivo usa la ricarica USB/PD standard. La potenza effettiva in ingresso può essere inferiore in base al caricatore, al livello della batteria o alla temperatura. Con un carico elevato la batteria potrebbe scaricarsi. Anche la modalità di alimentazione dal caricatore può sospendere la ricarica della batteria.</string>
+    <string name="charge_power_about">Mantiene il limite tra le sessioni di ricarica e dopo un riavvio. Limita la potenza in ingresso USB consentendo la ricarica rapida supportata. Le app mostrano la potenza netta alla batteria, che può essere inferiore a quella in ingresso USB. Il caricatore, il livello della batteria o la temperatura possono ridurre la velocità. Con un carico elevato la batteria potrebbe scaricarsi. Anche la modalità di alimentazione dal caricatore può sospendere la ricarica della batteria.</string>
     <string name="charge_power_terms">Apri Tetris Parts per accettare prima i termini</string>
     <string name="charge_power_range_start">5 W</string>
     <string name="charge_power_range_end">33 W</string>

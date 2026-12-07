@@ -172,12 +172,16 @@ The app checks the versioned status acknowledgement and requests the previous
 setting again if a change fails. It runs no background charging controller.
 
 This limits USB input power, not battery percentage or a guaranteed charging
-rate. While capped, the manager uses standard USB/fixed-PD charging and suspends
-direct-charge algorithms so parallel pumps cannot bypass the input budget.
-Disabling the cap restores automatic algorithm selection. The kernel rounds
-input current down to MT6375 steps, reserves 5% for voltage/measurement tolerance,
-and lowers ICL before a PD voltage increase. Source, AICL, temperature and health
-votes can impose lower limits; the battery can supplement power under load.
+rate. While capped, the manager allows fixed PD and the PE5/PPS direct-charge
+path. PPS applies the ceiling to total adapter current, including all enabled
+pumps and the buck charger, at each requested voltage. Caps that cannot cover
+the adapter's initial 5 V / 3 A authentication use standard USB/fixed PD instead.
+Other direct-charge algorithms remain excluded while capped. Disabling the cap
+restores automatic algorithm selection. The kernel rounds input current down
+to device steps, reserves 5% for voltage/measurement tolerance, and lowers ICL
+before a fixed-PD voltage increase. Source, AICL, temperature and health votes can
+impose lower limits; the battery can supplement power under load. Battery apps
+report net battery power rather than the USB input power capped here.
 The existing charger-powered mode remains an independent charge-inhibition vote.
 Parts never writes the legacy `input_current` interface or thermal votes.
 
