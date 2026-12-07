@@ -86,7 +86,7 @@ daemon and does not require a MediaTek driver-module source change.
 
 `out/kernel-tetris-build/prepare-workspace.sh` prepares these checkouts.
 `configure-legacy.sh` generates the MediaTek build configuration from
-`mgk_64_k61_defconfig` with `Tetris.config` and `bliss.config`, and connects the
+`mgk_64_k61_defconfig` with `Tetris.config`, and connects the
 existing ROM compiler/build tools without modifying them. The build uses
 `clang-r596125`, thin LTO and the official Android NDK r23c sysroot
 (`23.2.8568313`). Generated configuration lives in `workspace/generated/`.
