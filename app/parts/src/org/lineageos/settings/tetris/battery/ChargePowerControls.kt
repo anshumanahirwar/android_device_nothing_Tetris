@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -84,27 +86,35 @@ internal fun ChargePowerControls() {
             checked = state.enabled, enabled = !busy && (state.available || state.enabled),
             onCheckedChange = ::apply,
         )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.charge_power_value, watts.roundToInt()),
-                style = MaterialTheme.typography.titleMedium)
-            Slider(value = watts,
-                onValueChange = { value ->
-                    val next = value.roundToInt().coerceIn(5, 33).toFloat()
-                    if (next != watts) tick()
-                    watts = next
-                },
-                onValueChangeFinished = { apply(true) },
-                valueRange = 5f..33f, steps = 27,
-                enabled = state.enabled && state.available && !busy,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.charge_power_range_start))
-                Text(stringResource(R.string.charge_power_range_end))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = SettingsShape.CornerExtraSmall2,
+            color = MaterialTheme.colorScheme.surfaceBright,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.charge_power_value, watts.roundToInt()),
+                    style = MaterialTheme.typography.titleMedium)
+                Slider(value = watts,
+                    onValueChange = { value ->
+                        val next = value.roundToInt().coerceIn(5, 33).toFloat()
+                        if (next != watts) tick()
+                        watts = next
+                    },
+                    onValueChangeFinished = { apply(true) },
+                    valueRange = 5f..33f, steps = 27,
+                    enabled = state.enabled && state.available && !busy,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.charge_power_range_start))
+                    Text(stringResource(R.string.charge_power_range_end))
+                }
+                if (failed) Text(stringResource(R.string.charge_power_error), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.charge_power_about), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (failed) Text(stringResource(R.string.charge_power_error), color = MaterialTheme.colorScheme.error)
-            Text(stringResource(R.string.charge_power_about), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
