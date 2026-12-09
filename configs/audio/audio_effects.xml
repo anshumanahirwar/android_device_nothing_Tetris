@@ -37,6 +37,9 @@
         <!--DOLBY SPATIALIZER-->
         <library name="spatializer" path="libswspatializer.so"/>
         <!--DOLBY SPATIALIZER-->
+        <!--Viper4Android FX-->
+        <library name="v4a_re" path="libv4a_re.so"/>
+        <!--Viper4Android FX-->
     </libraries>
 
     <!-- list of effects to load.
@@ -97,6 +100,9 @@
         <!--DOLBY SPATIALIZER-->
         <effect name="spatializer" library="spatializer" uuid="ccd4cf09-a79d-46c2-9aae-06a1698d6c8f"/>
         <!--DOLBY SPATIALIZER-->
+        <!--Viper4Android FX-->
+        <effect name="v4a_standard_re" library="v4a_re" uuid="90380da3-8536-4744-a6a3-5731970e640f"/>
+        <!--Viper4Android FX-->
     </effects>
 
     <!-- Audio pre processor configurations.
