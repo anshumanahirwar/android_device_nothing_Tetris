@@ -75,7 +75,7 @@ for fs, path in (
 ):
     access("tetris_parts_app", context(fs, path), "write", False)
 
-access("hal_lineage_health_default", context("proc", "/charger/usb_charger_en"),
+access("hal_custom_health_default", context("proc", "/charger/usb_charger_en"),
        "write", True)
 
 for path in ("/devices/platform/charger/charge_power_limit",

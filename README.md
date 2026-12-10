@@ -27,7 +27,7 @@ Camera   | 50 MP main, 16 MP front
 The kernel and modules are built inline with Kleaf. For a fresh checkout, copy
 `manifests/tetris-kernel-platform.xml` to
 `.repo/local_manifests/tetris-kernel-platform.xml` before syncing. It selects the
-three Tetris kernel repositories and the official LineageOS 6.1 build tooling.
+three Tetris kernel repositories and the official custom 6.1 build tooling.
 Existing checkouts should merge these project paths into their local manifests
 without discarding local kernel changes. The old `Tetris-kernel` prebuilt project
 is no longer used. The signed DTBO remains in `prebuilts/dtbo.img`.

@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-FileCopyrightText: The custom Project
 # SPDX-License-Identifier: Apache-2.0
 #
 
@@ -12,10 +12,10 @@ TARGET_AVB_DISABLE_DM_VERITY := true
 # Inherit from Tetris device
 $(call inherit-product, device/nothing/Tetris/device.mk)
 
-# Inherit common LineageOS configuration.
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+# Inherit common custom configuration.
+$(call inherit-product, vendor/custom/config/common_full_phone.mk)
 
-PRODUCT_NAME := lineage_Tetris
+PRODUCT_NAME := custom_Tetris
 PRODUCT_DEVICE := Tetris
 PRODUCT_BRAND := Nothing
 PRODUCT_MANUFACTURER := Nothing

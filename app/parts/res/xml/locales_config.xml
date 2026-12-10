@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Natural locales enabled by this LineageOS product; test pseudolocales are excluded. -->
+<!-- Natural locales enabled by this custom product; test pseudolocales are excluded. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en-US" />
     <locale android:name="af-ZA" />

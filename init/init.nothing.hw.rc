@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: The LineageOS Project
+# SPDX-FileCopyrightText: The custom Project
 # SPDX-License-Identifier: Apache-2.0
 #
 

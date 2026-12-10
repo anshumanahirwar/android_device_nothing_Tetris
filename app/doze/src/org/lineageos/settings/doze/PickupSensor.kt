@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2025 The LineageOS Project
+ * Copyright (C) 2021-2025 The custom Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -43,7 +43,7 @@ class PickupSensor(
                     entryTimestamp = SystemClock.elapsedRealtime()
                     if (Utils.isPickUpSetToWake(context)) {
                         wakeLock.acquire(WAKELOCK_TIMEOUT_MS)
-                        powerManager.wakeUpWithProximityCheck(
+                        powerManager.wakeUp(
                             SystemClock.uptimeMillis(),
                             PowerManager.WAKE_REASON_GESTURE,
                             TAG,

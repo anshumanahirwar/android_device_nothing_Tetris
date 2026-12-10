@@ -8,7 +8,7 @@ network and display controls each have their own page.
 
 ## Languages and navigation
 
-Language coverage follows the **91 natural locales enabled by this LineageOS
+Language coverage follows the **91 natural locales enabled by this custom
 product**, rather than every possible locale understood by Android. The English
 base and **85 non-English resource qualifiers** cover those locales; some regional
 variants share resources. `res/xml/locales_config.xml` declares the app languages.

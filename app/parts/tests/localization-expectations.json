@@ -1,5 +1,5 @@
 {
-  "description": "Tetris Parts locale/resource mapping audited against ProductLocales of the LineageOS 24 Tetris build, 2026-09-28. 94 unique locales: 91 natural locales and 3 Android test pseudo-locales. Source locale sets are checked against the current Android/Lineage makefiles by check-localizations.py; update this mapping when product language support changes.",
+  "description": "Tetris Parts locale/resource mapping audited against ProductLocales of the custom 24 Tetris build, 2026-09-28. 94 unique locales: 91 natural locales and 3 Android test pseudo-locales. Source locale sets are checked against the current Android/Lineage makefiles by check-localizations.py; update this mapping when product language support changes.",
   "locale_sources": [
     {
       "path": "build/make/target/product/languages_default.mk",
@@ -10,7 +10,7 @@
       "variable": "PRODUCT_LOCALES"
     },
     {
-      "path": "vendor/lineage/config/common.mk",
+      "path": "vendor/custom/config/common.mk",
       "variable": "CUSTOM_LOCALES"
     }
   ],

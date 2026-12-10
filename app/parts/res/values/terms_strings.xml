@@ -17,7 +17,7 @@
     <string name="terms_rom_title">Community ROMs and updates</string>
     <string name="terms_rom_body">Feature availability and behavior vary with the ROM, firmware and kernel. Community builds and experimental changes may contain bugs, regressions or compatibility problems; successful operation on another device or build is not a guarantee. Keep a backup of important data before flashing or changing low-level settings, and follow the installation instructions for your exact device. An update may reset settings or require a new configuration. Tetris Parts cannot guarantee that every fault can be recovered without data loss.</string>
     <string name="terms_rights_title">Licenses and your rights</string>
-    <string name="terms_rights_body">These terms explain the optional features and their risks. Android, LineageOS and other included components remain subject to their respective licenses and notices. Accepting does not transfer ownership of your data, replace third-party licenses or waive rights that cannot legally be waived. It does not imply endorsement by the device manufacturer.</string>
+    <string name="terms_rights_body">These terms explain the optional features and their risks. Android, custom and other included components remain subject to their respective licenses and notices. Accepting does not transfer ownership of your data, replace third-party licenses or waive rights that cannot legally be waived. It does not imply endorsement by the device manufacturer.</string>
     <string name="terms_accept">Accept</string>
     <string name="terms_accept_countdown">Accept (%1$d s)</string>
     <string name="terms_decline">Decline and disable Parts</string>
