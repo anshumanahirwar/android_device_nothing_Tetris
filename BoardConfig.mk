@@ -216,3 +216,13 @@ WIFI_FEATURE_SUPPLICANT_11AX := true
 
 # Inherit the proprietary files BoardConfig
 include vendor/nothing/Tetris/BoardConfigVendor.mk
+
+# OrangeFox Recovery — fox_16.0 Tetris integration
+OF_MAINTAINER := Anshuman X
+FOX_BUILD_TYPE := Community by Anshuman X
+OF_AB_DEVICE_WITH_RECOVERY_PARTITION := 0
+OF_USE_DMCTL := 1
+OF_SCREEN_H := 2400
+OF_STATUS_H := 96
+TW_THEME := portrait_hdpi
+
